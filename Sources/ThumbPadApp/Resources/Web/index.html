@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="手标">
+  <meta name="theme-color" content="#000000">
+  <title>手标</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body data-hand="right" data-mode="move" data-tab="trackpad">
+  <div id="app" class="app">
+    <header id="topBar" class="top-bar">
+      <button id="statusBtn" class="status-pill" type="button" aria-label="连接状态">
+        <span id="statusDot" class="status-dot"></span>
+        <span id="statusText">连接中</span>
+      </button>
+
+      <div class="tab-switch" role="tablist">
+        <button id="tabTrackpadBtn" class="tab-btn active" type="button" role="tab">触控板</button>
+        <button id="tabConsoleBtn" class="tab-btn" type="button" role="tab">控制台</button>
+      </div>
+
+      <button id="settingsBtn" class="icon-circle-btn" type="button" aria-label="设置">⚙</button>
+    </header>
+
+    <div id="revealTopBarRow" class="reveal-bar hidden">
+      <button id="revealTopBarBtn" class="reveal-btn" type="button">● 点此展开顶栏</button>
+    </div>
+
+    <!-- Mode 1: Full-Bleed Trackpad -->
+    <main id="pad" class="pad" aria-label="触控区">
+      <button id="dragReleasePill" class="drag-banner hidden" type="button">拖拽已锁定 · 点此放下</button>
+      <div id="edgeScrollZone" class="edge-scroll-zone" aria-hidden="true">
+        <div class="edge-scroll-divider"></div>
+        <span id="edgeScrollText" class="edge-scroll-text">右侧滑动屏幕</span>
+        <div class="edge-scroll-pill"></div>
+        <div id="edgeScrollGlow" class="edge-scroll-glow"></div>
+      </div>
+      <div class="palm-zone" aria-hidden="true"></div>
+      <div id="padHint" class="pad-hint">单击左键 · 双指/长按右键 · 双指滚动 · 双点按住拖拽</div>
+      <div id="rippleLayer" class="ripple-layer" aria-hidden="true"></div>
+    </main>
+
+    <!-- Mode 2: Unified Replaceable Console Deck -->
+    <section id="consoleView" class="console-view hidden" aria-label="控制台">
+      <div class="shortcut-header">
+        <span id="consoleHintText" class="console-section-title">点「编辑/替换」可替换任意预设键</span>
+        <div class="shortcut-header-actions">
+          <button id="editShortcutsBtn" class="mini-pill" type="button">编辑/替换</button>
+          <button id="addShortcutBtn" class="mini-pill accent" type="button">＋ 新增</button>
+        </div>
+      </div>
+
+      <div id="shortcutGrid" class="shortcut-grid"></div>
+    </section>
+  </div>
+
+  <!-- Unified Button Editor Modal (System Preset or Custom Keyboard Shortcut) -->
+  <div id="shortcutModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div id="shortcutBackdrop" class="modal-backdrop"></div>
+    <div class="sheet">
+      <div class="sheet-header">
+        <span id="shortcutModalTitle" class="sheet-title">替换 / 编辑按键</span>
+        <button id="closeShortcutModalBtn" class="sheet-close" type="button">取消</button>
+      </div>
+
+      <div class="sheet-row">
+        <span class="sheet-label">按键类型</span>
+        <div class="segmented">
+          <button id="btnTypeShortcut" class="seg-btn active" type="button">键盘快捷键</button>
+          <button id="btnTypeSystem" class="seg-btn" type="button">系统预设</button>
+        </div>
+      </div>
+
+      <div class="sheet-row">
+        <span class="sheet-label">按钮名称</span>
+        <input id="scNameInput" class="token-input" type="text" placeholder="例如：快捷键 A、音量 +、复制">
+      </div>
+
+      <div id="systemPresetRow" class="sheet-row hidden">
+        <span class="sheet-label">选择系统控制</span>
+        <select id="scPresetSelect" class="token-input">
+          <option value="playPause">⏯ 播放/暂停</option>
+          <option value="prevTrack">⏮ 上一曲</option>
+          <option value="nextTrack">⏭ 下一曲</option>
+          <option value="volumeDown">🔈 音量 −</option>
+          <option value="volumeUp">🔊 音量 +</option>
+          <option value="mute">🔇 静音</option>
+          <option value="brightnessDown">🔅 亮度 −</option>
+          <option value="brightnessUp">🔆 亮度 +</option>
+          <option value="findCursor">◎ 找光标</option>
+        </select>
+      </div>
+
+      <div id="shortcutFieldsGroup" class="sheet-row">
+        <span class="sheet-label">修饰键（可多选，也可不选）</span>
+        <div class="mod-grid">
+          <button class="mod-btn" type="button" data-mod="cmd">⌘ Cmd</button>
+          <button class="mod-btn" type="button" data-mod="ctrl">⌃ Ctrl</button>
+          <button class="mod-btn" type="button" data-mod="opt">⌥ Opt</button>
+          <button class="mod-btn" type="button" data-mod="shift">⇧ Shift</button>
+        </div>
+
+        <span class="sheet-label" style="margin-top: 6px;">主按键</span>
+        <select id="scKeySelect" class="token-input"></select>
+      </div>
+
+      <div class="sheet-row">
+        <span class="sheet-label">图标选择（免版权矢量图标 / Emoji）</span>
+        <div class="emoji-row">
+          <input id="scEmojiInput" class="token-input" type="text" placeholder="或直接输入任意 Emoji（如 🚀）" maxlength="4">
+          <button id="scNoIconBtn" class="mini-pill" type="button">无图标</button>
+        </div>
+        <div id="scIconGrid" class="icon-picker-grid"></div>
+      </div>
+
+      <div id="reorderRow" class="sheet-actions shortcut-modal-actions hidden">
+        <button id="moveLeftBtn" class="ghost-btn" type="button">← 往前移</button>
+        <button id="moveRightBtn" class="ghost-btn" type="button">往后移 →</button>
+      </div>
+
+      <div class="sheet-actions shortcut-modal-actions">
+        <button id="deleteShortcutBtn" class="danger-btn hidden" type="button">删除</button>
+        <button id="saveShortcutBtn" class="primary-btn" type="button">保存按键</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Bottom Sheet -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="设置">
+    <div id="settingsBackdrop" class="modal-backdrop"></div>
+    <div class="sheet">
+      <div class="sheet-header">
+        <span class="sheet-title">手标设置</span>
+        <button id="closeSettingsBtn" class="sheet-close" type="button">完成</button>
+      </div>
+
+      <div class="sheet-row">
+        <div class="sheet-label-line">
+          <span class="sheet-label">指针灵敏度</span>
+          <span id="sensValue" class="sheet-val">1.0×</span>
+        </div>
+        <input id="sensSlider" type="range" min="0.5" max="2.0" step="0.1" value="1.0">
+      </div>
+
+      <div class="sheet-row">
+        <div class="sheet-label-line">
+          <span class="sheet-label">双指滚动速度</span>
+          <span id="scrollSpeedValue" class="sheet-val">1.0×</span>
+        </div>
+        <input id="scrollSpeedSlider" type="range" min="0.3" max="2.0" step="0.1" value="1.0">
+      </div>
+
+      <div class="sheet-row">
+        <span class="sheet-label">边缘滑动区位置（单手左右手切换）</span>
+        <div class="segmented">
+          <button id="handRightBtn" class="seg-btn active" type="button">右侧（右手）</button>
+          <button id="handLeftBtn" class="seg-btn" type="button">左侧（左手）</button>
+        </div>
+      </div>
+
+      <div class="sheet-row">
+        <span class="sheet-label">边缘滑动区显示与开关</span>
+        <div class="segmented">
+          <button id="edgeFullBtn" class="seg-btn active" type="button">显示提示</button>
+          <button id="edgeStealthBtn" class="seg-btn" type="button">隐藏文字</button>
+          <button id="edgeOffBtn" class="seg-btn" type="button">关闭</button>
+        </div>
+      </div>
+
+      <div class="sheet-row inline">
+        <span class="sheet-label">触控板纯黑隐栏模式</span>
+        <label class="switch">
+          <input id="hideTopBarToggle" type="checkbox">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="sheet-row inline">
+        <span class="sheet-label">点击轻提示音</span>
+        <label class="switch">
+          <input id="audioTickToggle" type="checkbox">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="sheet-tip">
+        触控板与控制台均支持横屏使用。<br>
+        控制台里包括音量、亮度在内的所有预设按键都可自由替换、编辑或删除。
+        <span id="pwaTip" class="pwa-tip hidden"><br>建议点 Safari 底部「分享 → 添加到主屏幕」，全屏更好用。</span>
+      </div>
+
+      <div class="sheet-actions shortcut-modal-actions">
+        <button id="resetDeckBtn" class="ghost-btn" type="button">恢复默认控制台</button>
+        <button id="forgetPairBtn" class="danger-btn" type="button">清除配对</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pairing / Auth Error Overlay -->
+  <div id="pairOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+    <div class="overlay-card">
+      <h1 class="overlay-title">连接 Mac</h1>
+      <p id="pairMessage" class="overlay-desc">请点击 Mac 顶部菜单栏的手标图标，用 iPhone 相机扫描二维码完成首次配对。</p>
+
+      <div class="manual-pair">
+        <input id="manualTokenInput" class="token-input" type="text" placeholder="或粘贴 Mac 链接中的配对码" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <button id="manualPairBtn" class="primary-btn" type="button">配对连接</button>
+      </div>
+
+      <button id="retryConnectBtn" class="ghost-btn" type="button">重试连接</button>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
