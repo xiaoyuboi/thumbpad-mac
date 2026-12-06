@@ -280,12 +280,19 @@ struct HTTPWebSocketCodecTests {
         }
 
         let encoded = ProtocolCodec.encodeServerMessage(
-            .paired(deviceId: "d1", deviceToken: "t1", hostName: "Mac", naturalScroll: true, lanHost: "192.168.1.9", tailscaleHost: "macbook", port: 8765)
+            .paired(deviceId: "d1", deviceToken: "t1", hostName: "Mac", naturalScroll: true, lanHost: "192.168.1.9", tailscaleHost: "macbook", port: 8765, accessibilityGranted: false)
         )
         let obj = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
         #expect(obj["lanHost"] as? String == "192.168.1.9")
         #expect(obj["tailscaleHost"] as? String == "macbook")
         #expect(obj["port"] as? Int == 8765)
+        #expect(obj["accessibilityGranted"] as? Bool == false)
+
+        let stateEncoded = ProtocolCodec.encodeServerMessage(
+            .state(dragging: false, naturalScroll: true, accessibilityGranted: true)
+        )
+        let stateObj = try #require(JSONSerialization.jsonObject(with: stateEncoded) as? [String: Any])
+        #expect(stateObj["accessibilityGranted"] as? Bool == true)
 
         #expect(throws: ProtocolParseError.self) {
             _ = try ProtocolCodec.decodeClientMessage(from: Data("{\"type\":\"unknown\"}".utf8))

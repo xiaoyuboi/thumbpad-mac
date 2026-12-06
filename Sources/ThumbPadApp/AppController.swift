@@ -102,7 +102,10 @@ final class AppController: ObservableObject {
                 return stateMachine.activeConnectionId
             }
             if let connId {
-                serverSlot.get()?.send(.state(dragging: isDragging, naturalScroll: naturalScroll), to: connId)
+                serverSlot.get()?.send(
+                    .state(dragging: isDragging, naturalScroll: naturalScroll, accessibilityGranted: isAccessibilityGranted),
+                    to: connId
+                )
             }
         }
     }
@@ -443,6 +446,7 @@ final class AppController: ObservableObject {
                 serverSlot.get()?.disconnect(oldId, code: 4000, reason: "Superseded")
             }
             let snap = endpointsSnapshot.snapshot()
+            let axGranted = injector.isAccessibilityGranted()
             if let rawToken = newlyIssuedToken {
                 serverSlot.get()?.send(
                     .paired(
@@ -451,7 +455,8 @@ final class AppController: ObservableObject {
                         hostName: hostDisplayName,
                         naturalScroll: currentNatural,
                         lanHost: snap.lanHost,
-                        port: snap.port
+                        port: snap.port,
+                        accessibilityGranted: axGranted
                     ),
                     to: connectionId
                 )
@@ -463,7 +468,8 @@ final class AppController: ObservableObject {
                         naturalScroll: currentNatural,
                         dragging: false,
                         lanHost: snap.lanHost,
-                        port: snap.port
+                        port: snap.port,
+                        accessibilityGranted: axGranted
                     ),
                     to: connectionId
                 )
@@ -562,7 +568,10 @@ final class AppController: ObservableObject {
                 self.updateSleepAssertion()
             }
         } else if result.releasedByWatchdog, let conn = activeConn {
-            serverSlot.get()?.send(.state(dragging: false, naturalScroll: currentNatural), to: conn)
+            serverSlot.get()?.send(
+                .state(dragging: false, naturalScroll: currentNatural, accessibilityGranted: injector.isAccessibilityGranted()),
+                to: conn
+            )
             DispatchQueue.main.async { [weak self] in
                 self?.isDragging = false
             }
@@ -573,7 +582,17 @@ final class AppController: ObservableObject {
         uiTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                self.isAccessibilityGranted = self.injector.isAccessibilityGranted()
+                let newAccessibility = self.injector.isAccessibilityGranted()
+                if newAccessibility != self.isAccessibilityGranted {
+                    self.isAccessibilityGranted = newAccessibility
+                    let connId = self.stateLock.withLock { self.stateMachine.activeConnectionId }
+                    if let connId {
+                        self.serverSlot.get()?.send(
+                            .state(dragging: self.isDragging, naturalScroll: self.naturalScroll, accessibilityGranted: newAccessibility),
+                            to: connId
+                        )
+                    }
+                }
                 if let ticket = self.pairingStore.currentPairingTicket() {
                     let remaining = max(0, Int(ticket.expiresAt.timeIntervalSinceNow.rounded(.up)))
                     self.pairingSecondsLeft = remaining

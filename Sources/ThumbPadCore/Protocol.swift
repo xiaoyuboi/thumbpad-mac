@@ -80,7 +80,8 @@ public enum ServerMessage: Sendable, Equatable {
         naturalScroll: Bool,
         lanHost: String? = nil,
         tailscaleHost: String? = nil,
-        port: UInt16? = nil
+        port: UInt16? = nil,
+        accessibilityGranted: Bool? = nil
     )
     case ready(
         deviceId: String,
@@ -89,9 +90,10 @@ public enum ServerMessage: Sendable, Equatable {
         dragging: Bool,
         lanHost: String? = nil,
         tailscaleHost: String? = nil,
-        port: UInt16? = nil
+        port: UInt16? = nil,
+        accessibilityGranted: Bool? = nil
     )
-    case state(dragging: Bool, naturalScroll: Bool)
+    case state(dragging: Bool, naturalScroll: Bool, accessibilityGranted: Bool? = nil)
     case pong(ts: Int64, dragging: Bool)
     case error(code: String, message: String)
 }
@@ -228,7 +230,7 @@ public enum ProtocolCodec {
                 "type": "pairPending",
                 "code": code
             ]
-        case let .paired(deviceId, deviceToken, hostName, naturalScroll, lanHost, tailscaleHost, port):
+        case let .paired(deviceId, deviceToken, hostName, naturalScroll, lanHost, tailscaleHost, port, accessibilityGranted):
             dict = [
                 "type": "paired",
                 "deviceId": deviceId,
@@ -239,7 +241,8 @@ public enum ProtocolCodec {
             if let lanHost, !lanHost.isEmpty { dict["lanHost"] = lanHost }
             if let tailscaleHost, !tailscaleHost.isEmpty { dict["tailscaleHost"] = tailscaleHost }
             if let port, port > 0 { dict["port"] = Int(port) }
-        case let .ready(deviceId, hostName, naturalScroll, dragging, lanHost, tailscaleHost, port):
+            if let accessibilityGranted { dict["accessibilityGranted"] = accessibilityGranted }
+        case let .ready(deviceId, hostName, naturalScroll, dragging, lanHost, tailscaleHost, port, accessibilityGranted):
             dict = [
                 "type": "ready",
                 "deviceId": deviceId,
@@ -250,12 +253,14 @@ public enum ProtocolCodec {
             if let lanHost, !lanHost.isEmpty { dict["lanHost"] = lanHost }
             if let tailscaleHost, !tailscaleHost.isEmpty { dict["tailscaleHost"] = tailscaleHost }
             if let port, port > 0 { dict["port"] = Int(port) }
-        case let .state(dragging, naturalScroll):
+            if let accessibilityGranted { dict["accessibilityGranted"] = accessibilityGranted }
+        case let .state(dragging, naturalScroll, accessibilityGranted):
             dict = [
                 "type": "state",
                 "dragging": dragging,
                 "naturalScroll": naturalScroll
             ]
+            if let accessibilityGranted { dict["accessibilityGranted"] = accessibilityGranted }
         case let .pong(ts, dragging):
             dict = [
                 "type": "pong",

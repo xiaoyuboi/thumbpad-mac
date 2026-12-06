@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="手标">
   <meta name="theme-color" content="#000000">
-  <title>手标</title>
+  <title>手标 · 应急触控板</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
@@ -21,9 +21,8 @@
         <span id="statusText">连接中</span>
       </button>
 
-      <div class="tab-switch" role="tablist">
-        <button id="tabTrackpadBtn" class="tab-btn active" type="button" role="tab">触控板</button>
-        <button id="tabConsoleBtn" class="tab-btn" type="button" role="tab">控制台</button>
+      <div class="tab-switch" aria-label="网页应急触控板">
+        <span class="tab-btn active" style="pointer-events:none">应急触控板</span>
       </div>
 
       <button id="settingsBtn" class="icon-circle-btn" type="button" aria-label="设置">⚙</button>
@@ -33,103 +32,19 @@
       <button id="revealTopBarBtn" class="reveal-btn" type="button">● 点此展开顶栏</button>
     </div>
 
-    <!-- Mode 1: Full-Bleed Trackpad -->
+    <!-- Emergency Safari Trackpad (Console Pro lives exclusively in the native iOS App) -->
     <main id="pad" class="pad" aria-label="触控区">
       <button id="dragReleasePill" class="drag-banner hidden" type="button">拖拽已锁定 · 点此放下</button>
       <div id="edgeScrollZone" class="edge-scroll-zone" aria-hidden="true">
         <div class="edge-scroll-divider"></div>
         <span id="edgeScrollText" class="edge-scroll-text">右侧滑动屏幕</span>
         <div class="edge-scroll-pill"></div>
-        <div id="edgeScrollGlow" class="edge-scroll-glow"></div>
+        <div class="edge-scroll-glow"></div>
       </div>
       <div class="palm-zone" aria-hidden="true"></div>
       <div id="padHint" class="pad-hint">单击左键 · 双指/长按右键 · 双指滚动 · 双点按住拖拽</div>
       <div id="rippleLayer" class="ripple-layer" aria-hidden="true"></div>
     </main>
-
-    <!-- Mode 2: Unified Replaceable Console Deck -->
-    <section id="consoleView" class="console-view hidden" aria-label="控制台">
-      <div class="shortcut-header">
-        <span id="consoleHintText" class="console-section-title">点「编辑/替换」可替换任意预设键</span>
-        <div class="shortcut-header-actions">
-          <button id="editShortcutsBtn" class="mini-pill" type="button">编辑/替换</button>
-          <button id="addShortcutBtn" class="mini-pill accent" type="button">＋ 新增</button>
-        </div>
-      </div>
-
-      <div id="shortcutGrid" class="shortcut-grid"></div>
-    </section>
-  </div>
-
-  <!-- Unified Button Editor Modal (System Preset or Custom Keyboard Shortcut) -->
-  <div id="shortcutModal" class="modal hidden" role="dialog" aria-modal="true">
-    <div id="shortcutBackdrop" class="modal-backdrop"></div>
-    <div class="sheet">
-      <div class="sheet-header">
-        <span id="shortcutModalTitle" class="sheet-title">替换 / 编辑按键</span>
-        <button id="closeShortcutModalBtn" class="sheet-close" type="button">取消</button>
-      </div>
-
-      <div class="sheet-row">
-        <span class="sheet-label">按键类型</span>
-        <div class="segmented">
-          <button id="btnTypeShortcut" class="seg-btn active" type="button">键盘快捷键</button>
-          <button id="btnTypeSystem" class="seg-btn" type="button">系统预设</button>
-        </div>
-      </div>
-
-      <div class="sheet-row">
-        <span class="sheet-label">按钮名称</span>
-        <input id="scNameInput" class="token-input" type="text" placeholder="例如：快捷键 A、音量 +、复制">
-      </div>
-
-      <div id="systemPresetRow" class="sheet-row hidden">
-        <span class="sheet-label">选择系统控制</span>
-        <select id="scPresetSelect" class="token-input">
-          <option value="playPause">⏯ 播放/暂停</option>
-          <option value="prevTrack">⏮ 上一曲</option>
-          <option value="nextTrack">⏭ 下一曲</option>
-          <option value="volumeDown">🔈 音量 −</option>
-          <option value="volumeUp">🔊 音量 +</option>
-          <option value="mute">🔇 静音</option>
-          <option value="brightnessDown">🔅 亮度 −</option>
-          <option value="brightnessUp">🔆 亮度 +</option>
-          <option value="findCursor">◎ 找光标</option>
-        </select>
-      </div>
-
-      <div id="shortcutFieldsGroup" class="sheet-row">
-        <span class="sheet-label">修饰键（可多选，也可不选）</span>
-        <div class="mod-grid">
-          <button class="mod-btn" type="button" data-mod="cmd">⌘ Cmd</button>
-          <button class="mod-btn" type="button" data-mod="ctrl">⌃ Ctrl</button>
-          <button class="mod-btn" type="button" data-mod="opt">⌥ Opt</button>
-          <button class="mod-btn" type="button" data-mod="shift">⇧ Shift</button>
-        </div>
-
-        <span class="sheet-label" style="margin-top: 6px;">主按键</span>
-        <select id="scKeySelect" class="token-input"></select>
-      </div>
-
-      <div class="sheet-row">
-        <span class="sheet-label">图标选择（免版权矢量图标 / Emoji）</span>
-        <div class="emoji-row">
-          <input id="scEmojiInput" class="token-input" type="text" placeholder="或直接输入任意 Emoji（如 🚀）" maxlength="4">
-          <button id="scNoIconBtn" class="mini-pill" type="button">无图标</button>
-        </div>
-        <div id="scIconGrid" class="icon-picker-grid"></div>
-      </div>
-
-      <div id="reorderRow" class="sheet-actions shortcut-modal-actions hidden">
-        <button id="moveLeftBtn" class="ghost-btn" type="button">← 往前移</button>
-        <button id="moveRightBtn" class="ghost-btn" type="button">往后移 →</button>
-      </div>
-
-      <div class="sheet-actions shortcut-modal-actions">
-        <button id="deleteShortcutBtn" class="danger-btn hidden" type="button">删除</button>
-        <button id="saveShortcutBtn" class="primary-btn" type="button">保存按键</button>
-      </div>
-    </div>
   </div>
 
   <!-- Settings Bottom Sheet -->
@@ -191,13 +106,11 @@
       </div>
 
       <div class="sheet-tip">
-        触控板与控制台均支持横屏使用。<br>
-        控制台里包括音量、亮度在内的所有预设按键都可自由替换、编辑或删除。
+        当前为 Safari 应急触控板模式；120Hz 原生跟手震动与快捷键控制台请使用 iPhone 原生「手标」App。
         <span id="pwaTip" class="pwa-tip hidden"><br>建议点 Safari 底部「分享 → 添加到主屏幕」，全屏更好用。</span>
       </div>
 
-      <div class="sheet-actions shortcut-modal-actions">
-        <button id="resetDeckBtn" class="ghost-btn" type="button">恢复默认控制台</button>
+      <div class="sheet-actions">
         <button id="forgetPairBtn" class="danger-btn" type="button">清除配对</button>
       </div>
     </div>

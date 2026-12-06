@@ -7,8 +7,6 @@
     sens: "thumbpad.sensitivity.v1",
     scrollSpeed: "thumbpad.scrollSpeed.v1",
     audioTick: "thumbpad.audioTick.v1",
-    tab: "thumbpad.tab.v1",
-    deck: "thumbpad.consoleDeck.v1",
     edgeScroll: "thumbpad.edgeScroll.v1",
     hideTopBar: "thumbpad.hideTopBar.v1"
   };
@@ -16,10 +14,6 @@
   // DOM elements
   const body = document.body;
   const padEl = document.getElementById("pad");
-  const consoleViewEl = document.getElementById("consoleView");
-  const consoleHintTextEl = document.getElementById("consoleHintText");
-  const tabTrackpadBtn = document.getElementById("tabTrackpadBtn");
-  const tabConsoleBtn = document.getElementById("tabConsoleBtn");
   const topBarEl = document.getElementById("topBar");
   const revealTopBarRowEl = document.getElementById("revealTopBarRow");
   const revealTopBarBtn = document.getElementById("revealTopBarBtn");
@@ -36,31 +30,6 @@
   const statusTextEl = document.getElementById("statusText");
   const dragReleasePill = document.getElementById("dragReleasePill");
   const settingsBtn = document.getElementById("settingsBtn");
-  const resetDeckBtn = document.getElementById("resetDeckBtn");
-
-  // Console & Unified Button Modal elements
-  const shortcutGridEl = document.getElementById("shortcutGrid");
-  const editShortcutsBtn = document.getElementById("editShortcutsBtn");
-  const addShortcutBtn = document.getElementById("addShortcutBtn");
-  const shortcutModal = document.getElementById("shortcutModal");
-  const shortcutBackdrop = document.getElementById("shortcutBackdrop");
-  const shortcutModalTitle = document.getElementById("shortcutModalTitle");
-  const closeShortcutModalBtn = document.getElementById("closeShortcutModalBtn");
-  const btnTypeShortcut = document.getElementById("btnTypeShortcut");
-  const btnTypeSystem = document.getElementById("btnTypeSystem");
-  const scNameInput = document.getElementById("scNameInput");
-  const systemPresetRow = document.getElementById("systemPresetRow");
-  const scPresetSelect = document.getElementById("scPresetSelect");
-  const shortcutFieldsGroup = document.getElementById("shortcutFieldsGroup");
-  const scKeySelect = document.getElementById("scKeySelect");
-  const scEmojiInput = document.getElementById("scEmojiInput");
-  const scNoIconBtn = document.getElementById("scNoIconBtn");
-  const scIconGrid = document.getElementById("scIconGrid");
-  const saveShortcutBtn = document.getElementById("saveShortcutBtn");
-  const deleteShortcutBtn = document.getElementById("deleteShortcutBtn");
-  const reorderRow = document.getElementById("reorderRow");
-  const moveLeftBtn = document.getElementById("moveLeftBtn");
-  const moveRightBtn = document.getElementById("moveRightBtn");
 
   // Settings elements
   const settingsModal = document.getElementById("settingsModal");
@@ -262,7 +231,7 @@
   }
 
   function applyTopBarVisibility() {
-    const hide = hideTopBarInTrackpad && activeTab === "trackpad";
+    const hide = hideTopBarInTrackpad;
     if (topBarEl) topBarEl.classList.toggle("hidden", hide);
     if (revealTopBarRowEl) revealTopBarRowEl.classList.toggle("hidden", !hide);
     if (hideTopBarToggle) hideTopBarToggle.checked = hideTopBarInTrackpad;
@@ -459,7 +428,7 @@
           reconnectAttempt = 0;
           hidePairOverlay();
           setMode("move");
-          setStatus("connected", hostName);
+          setStatus(msg.accessibilityGranted === false ? "error" : "connected", msg.accessibilityGranted === false ? "Mac 未开辅助功能" : hostName);
           requestWakeLock();
           break;
 
@@ -469,7 +438,7 @@
           reconnectAttempt = 0;
           hidePairOverlay();
           setMode(msg.dragging ? "drag" : "move");
-          setStatus("connected", hostName);
+          setStatus(msg.accessibilityGranted === false ? "error" : "connected", msg.accessibilityGranted === false ? "Mac 未开辅助功能" : hostName);
           requestWakeLock();
           break;
 
@@ -477,6 +446,9 @@
         case "pong":
           if (mode === "drag" && !msg.dragging) {
             setMode("move");
+          }
+          if (typeof msg.accessibilityGranted === "boolean") {
+            setStatus(msg.accessibilityGranted ? "connected" : "error", msg.accessibilityGranted ? hostName : "Mac 未开辅助功能");
           }
           break;
 
@@ -988,363 +960,6 @@
     });
   }
 
-  // --- 2-Mode Switcher (触控板 | 控制台) & Unified Replaceable Console Deck ---
-
-  let activeTab = localStorage.getItem(STORAGE_KEYS.tab) === "console" ? "console" : "trackpad";
-  let isEditingShortcuts = false;
-  let editingShortcutId = null;
-  let modalType = "shortcut"; // "shortcut" | "system"
-  let modalMods = new Set(["ctrl"]);
-  let modalIcon = ""; // "" (none), "svg:<key>", or emoji string
-
-  // Built-in offline royalty-free geometric stroke SVG paths (24x24 viewBox)
-  const SVG_ICONS = {
-    copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
-    paste: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
-    scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/>',
-    undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>',
-    redo: '<path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/>',
-    search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
-    trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>',
-    save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
-    refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>',
-    close: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
-    terminal: '<path d="m4 17 6-6-6-6"/><path d="M12 19h8"/>',
-    code: '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
-    bolt: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
-    lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
-    camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
-    fullscreen: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
-    minimize: '<path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/>',
-    play: '<polygon points="6 3 20 12 6 21 6 3"/>',
-    prev: '<polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/>',
-    next: '<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/>',
-    volup: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/>',
-    voldn: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>',
-    mute: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="m22 9-6 6M16 9l6 6"/>',
-    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
-    moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
-    target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/>',
-    globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/>',
-    star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
-    heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
-    mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>'
-  };
-
-  const QUICK_EMOJIS = ["🎬", "🎵", "📸", "🔒", "⚡️", "💻", "📋", "✂️", "↩️", "❌", "🔍", "🌙"];
-
-  const PRESET_DEFAULT_ICON = {
-    playPause: "svg:play", prevTrack: "svg:prev", nextTrack: "svg:next",
-    volumeDown: "svg:voldn", volumeUp: "svg:volup", mute: "svg:mute",
-    brightnessDown: "svg:sun", brightnessUp: "svg:sun", findCursor: "svg:target"
-  };
-
-  function makeIconHTML(iconSpec) {
-    if (!iconSpec) return "";
-    if (iconSpec.startsWith("svg:")) {
-      const paths = SVG_ICONS[iconSpec.slice(4)];
-      if (paths) return `<svg viewBox="0 0 24 24">${paths}</svg>`;
-      return "";
-    }
-    return iconSpec;
-  }
-
-  function renderIconPicker() {
-    if (!scIconGrid) return;
-    scIconGrid.innerHTML = "";
-    const items = [
-      ...Object.keys(SVG_ICONS).map((k) => `svg:${k}`),
-      ...QUICK_EMOJIS
-    ];
-    items.forEach((spec) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = `icon-pick-btn ${modalIcon === spec ? "active" : ""}`;
-      if (spec.startsWith("svg:")) b.innerHTML = makeIconHTML(spec);
-      else b.textContent = spec;
-      b.addEventListener("click", () => {
-        modalIcon = spec;
-        if (scEmojiInput) scEmojiInput.value = spec.startsWith("svg:") ? "" : spec;
-        renderIconPicker();
-      });
-      scIconGrid.appendChild(b);
-    });
-  }
-
-  if (scEmojiInput) {
-    scEmojiInput.addEventListener("input", () => {
-      const v = (scEmojiInput.value || "").trim();
-      if (v) {
-        modalIcon = Array.from(v)[0];
-        renderIconPicker();
-      }
-    });
-  }
-  if (scNoIconBtn) {
-    scNoIconBtn.addEventListener("click", () => {
-      modalIcon = "";
-      if (scEmojiInput) scEmojiInput.value = "";
-      renderIconPicker();
-    });
-  }
-
-  const DEFAULT_DECK = [
-    { id: "sys-prev", name: "上一曲", kind: "system", preset: "prevTrack", icon: "svg:prev" },
-    { id: "sys-play", name: "播放/暂停", kind: "system", preset: "playPause", icon: "svg:play" },
-    { id: "sys-next", name: "下一曲", kind: "system", preset: "nextTrack", icon: "svg:next" },
-    { id: "sys-voldn", name: "音量 −", kind: "system", preset: "volumeDown", icon: "svg:voldn" },
-    { id: "sys-mute", name: "静音", kind: "system", preset: "mute", icon: "svg:mute" },
-    { id: "sys-volup", name: "音量 +", kind: "system", preset: "volumeUp", icon: "svg:volup" },
-    { id: "sys-brdn", name: "亮度 −", kind: "system", preset: "brightnessDown", icon: "svg:sun" },
-    { id: "sys-brup", name: "亮度 +", kind: "system", preset: "brightnessUp", icon: "svg:sun" },
-    { id: "sys-find", name: "找光标", kind: "system", preset: "findCursor", icon: "svg:target" },
-    { id: "sc-copy", name: "复制", kind: "shortcut", key: "c", modifiers: ["cmd"], icon: "svg:copy" },
-    { id: "sc-paste", name: "粘贴", kind: "shortcut", key: "v", modifiers: ["cmd"], icon: "svg:paste" },
-    { id: "sc-undo", name: "撤销", kind: "shortcut", key: "z", modifiers: ["cmd"], icon: "svg:undo" },
-    { id: "sc-ctrlc", name: "终端中断", kind: "shortcut", key: "c", modifiers: ["ctrl"], icon: "svg:terminal" },
-    { id: "sc-esc", name: "退出全屏", kind: "shortcut", key: "escape", modifiers: [], icon: "svg:minimize" },
-    { id: "sc-close", name: "关标签", kind: "shortcut", key: "w", modifiers: ["cmd"], icon: "svg:close" }
-  ];
-
-  const MOD_SYMBOLS = { ctrl: "⌃", opt: "⌥", shift: "⇧", cmd: "⌘" };
-  const KEY_OPTIONS = [
-    ["space", "Space"], ["return", "Return (↵)"], ["escape", "Esc"], ["tab", "Tab"],
-    ["delete", "Backspace (⌫)"], ["up", "↑"], ["down", "↓"], ["left", "←"], ["right", "→"],
-    ..."abcdefghijklmnopqrstuvwxyz".split("").map((c) => [c, c.toUpperCase()]),
-    ..."1234567890".split("").map((c) => [c, c]),
-    ...Array.from({ length: 12 }, (_, i) => [`f${i + 1}`, `F${i + 1}`])
-  ];
-
-  KEY_OPTIONS.forEach(([val, label]) => {
-    const opt = document.createElement("option");
-    opt.value = val;
-    opt.textContent = label;
-    scKeySelect.appendChild(opt);
-  });
-
-  function loadDeck() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEYS.deck);
-      if (raw) {
-        const arr = JSON.parse(raw);
-        if (Array.isArray(arr)) return arr;
-      }
-    } catch (_) {}
-    return DEFAULT_DECK.map((x) => ({ ...x }));
-  }
-
-  let deckButtons = loadDeck();
-
-  function saveDeck() {
-    try { localStorage.setItem(STORAGE_KEYS.deck, JSON.stringify(deckButtons)); } catch (_) {}
-  }
-
-  function formatCombo(sc) {
-    const order = ["ctrl", "opt", "shift", "cmd"];
-    const mods = order.filter((m) => (sc.modifiers || []).includes(m)).map((m) => MOD_SYMBOLS[m]).join(" ");
-    const keyText = sc.key === "escape" ? "Esc" : sc.key === "space" ? "Space" : sc.key === "return" ? "↵" : (sc.key || "").toUpperCase();
-    return mods ? `${mods} ${keyText}` : keyText;
-  }
-
-  function renderShortcuts() {
-    shortcutGridEl.innerHTML = "";
-    deckButtons.forEach((btn) => {
-      const card = document.createElement("button");
-      card.type = "button";
-      const isBright = btn.kind === "system" && (btn.preset === "brightnessUp" || btn.preset === "brightnessDown");
-      card.className = `sc-card ${btn.kind === "shortcut" ? "kind-shortcut" : ""} ${isBright ? "kind-bright" : ""} ${isEditingShortcuts ? "editing" : ""}`;
-
-      const resolvedIcon = btn.icon !== undefined ? btn.icon : (btn.kind === "system" ? (PRESET_DEFAULT_ICON[btn.preset] || "") : "");
-      if (resolvedIcon) {
-        const iconEl = document.createElement("span");
-        iconEl.className = "sc-icon";
-        if (resolvedIcon.startsWith("svg:")) iconEl.innerHTML = makeIconHTML(resolvedIcon);
-        else iconEl.textContent = resolvedIcon;
-        card.appendChild(iconEl);
-      }
-
-      const nameEl = document.createElement("span");
-      nameEl.className = "sc-name";
-      nameEl.textContent = btn.name;
-      card.appendChild(nameEl);
-
-      if (btn.kind === "shortcut") {
-        const comboEl = document.createElement("span");
-        comboEl.className = "sc-combo";
-        comboEl.textContent = formatCombo(btn);
-        card.appendChild(comboEl);
-      }
-
-      if (isEditingShortcuts) {
-        const mark = document.createElement("span");
-        mark.className = "sc-edit-mark";
-        mark.textContent = "✎";
-        card.appendChild(mark);
-      }
-
-      card.addEventListener("click", () => {
-        if (isEditingShortcuts) {
-          openShortcutModal(btn);
-          return;
-        }
-        card.classList.add("pressed");
-        setTimeout(() => card.classList.remove("pressed"), 140);
-        if (!connected) return;
-        if (btn.kind === "system") {
-          if (btn.preset === "findCursor") rawSend({ type: "findCursor" });
-          else rawSend({ type: "media", action: btn.preset });
-        } else {
-          rawSend({ type: "shortcut", key: btn.key, modifiers: btn.modifiers || [], label: btn.name });
-        }
-        playMicroTick(640);
-      });
-      shortcutGridEl.appendChild(card);
-    });
-  }
-
-  function syncModalTypeUI() {
-    btnTypeShortcut.classList.toggle("active", modalType === "shortcut");
-    btnTypeSystem.classList.toggle("active", modalType === "system");
-    systemPresetRow.classList.toggle("hidden", modalType !== "system");
-    shortcutFieldsGroup.classList.toggle("hidden", modalType !== "shortcut");
-  }
-
-  function syncModButtons() {
-    document.querySelectorAll(".mod-btn").forEach((b) => {
-      b.classList.toggle("active", modalMods.has(b.getAttribute("data-mod")));
-    });
-  }
-
-  btnTypeShortcut.addEventListener("click", () => { modalType = "shortcut"; syncModalTypeUI(); });
-  btnTypeSystem.addEventListener("click", () => { modalType = "system"; syncModalTypeUI(); });
-
-  document.querySelectorAll(".mod-btn").forEach((b) => {
-    b.addEventListener("click", () => {
-      const m = b.getAttribute("data-mod");
-      if (modalMods.has(m)) modalMods.delete(m);
-      else modalMods.add(m);
-      syncModButtons();
-    });
-  });
-
-  function openShortcutModal(existing) {
-    editingShortcutId = existing ? existing.id : null;
-    shortcutModalTitle.textContent = existing ? "替换 / 编辑按键" : "新增控制台按键";
-    scNameInput.value = existing ? existing.name : "";
-    modalType = existing ? existing.kind : "shortcut";
-    scPresetSelect.value = existing && existing.kind === "system" ? existing.preset : "playPause";
-    modalMods = new Set(existing && existing.kind === "shortcut" ? (existing.modifiers || []) : ["ctrl"]);
-    scKeySelect.value = existing && existing.kind === "shortcut" ? existing.key : "c";
-    modalIcon = existing
-      ? (existing.icon !== undefined ? existing.icon : (existing.kind === "system" ? (PRESET_DEFAULT_ICON[existing.preset] || "") : ""))
-      : "svg:bolt";
-    if (scEmojiInput) scEmojiInput.value = modalIcon && !modalIcon.startsWith("svg:") ? modalIcon : "";
-    deleteShortcutBtn.classList.toggle("hidden", !existing);
-    if (reorderRow) {
-      reorderRow.classList.toggle("hidden", !existing);
-      if (existing) {
-        const idx = deckButtons.findIndex((x) => x.id === existing.id);
-        if (moveLeftBtn) moveLeftBtn.disabled = idx <= 0;
-        if (moveRightBtn) moveRightBtn.disabled = idx < 0 || idx >= deckButtons.length - 1;
-      }
-    }
-    syncModalTypeUI();
-    syncModButtons();
-    renderIconPicker();
-    shortcutModal.classList.remove("hidden");
-  }
-
-  function closeShortcutModal() {
-    shortcutModal.classList.add("hidden");
-  }
-
-  editShortcutsBtn.addEventListener("click", () => {
-    isEditingShortcuts = !isEditingShortcuts;
-    editShortcutsBtn.textContent = isEditingShortcuts ? "完成" : "编辑/替换";
-    if (consoleHintTextEl) {
-      consoleHintTextEl.textContent = isEditingShortcuts ? "点任意按键即可替换、编辑或删除" : "点「编辑/替换」可替换任意预设键";
-    }
-    renderShortcuts();
-  });
-  addShortcutBtn.addEventListener("click", () => openShortcutModal(null));
-  closeShortcutModalBtn.addEventListener("click", closeShortcutModal);
-  shortcutBackdrop.addEventListener("click", closeShortcutModal);
-
-  saveShortcutBtn.addEventListener("click", () => {
-    let item;
-    if (modalType === "system") {
-      const preset = scPresetSelect.value || "playPause";
-      const fallbackName = scPresetSelect.options[scPresetSelect.selectedIndex]?.textContent?.replace(/^[^\s]+\s+/, "") || "系统控制";
-      const name = (scNameInput.value || "").trim() || fallbackName;
-      item = { id: editingShortcutId || `sys-${Date.now()}`, name, kind: "system", preset, icon: modalIcon };
-    } else {
-      const key = scKeySelect.value || "c";
-      const modifiers = Array.from(modalMods);
-      const fallback = formatCombo({ key, modifiers });
-      const name = (scNameInput.value || "").trim() || fallback;
-      item = { id: editingShortcutId || `sc-${Date.now()}`, name, kind: "shortcut", key, modifiers, icon: modalIcon };
-    }
-    if (editingShortcutId) {
-      deckButtons = deckButtons.map((x) => (x.id === editingShortcutId ? item : x));
-    } else {
-      deckButtons.push(item);
-    }
-    saveDeck();
-    renderShortcuts();
-    closeShortcutModal();
-  });
-
-  deleteShortcutBtn.addEventListener("click", () => {
-    if (editingShortcutId) {
-      deckButtons = deckButtons.filter((x) => x.id !== editingShortcutId);
-      saveDeck();
-      renderShortcuts();
-    }
-    closeShortcutModal();
-  });
-
-  function moveEditingButton(offset) {
-    if (!editingShortcutId) return;
-    const idx = deckButtons.findIndex((x) => x.id === editingShortcutId);
-    const target = idx + offset;
-    if (idx < 0 || target < 0 || target >= deckButtons.length) return;
-    const [item] = deckButtons.splice(idx, 1);
-    deckButtons.splice(target, 0, item);
-    saveDeck();
-    renderShortcuts();
-    closeShortcutModal();
-  }
-
-  if (moveLeftBtn) moveLeftBtn.addEventListener("click", () => moveEditingButton(-1));
-  if (moveRightBtn) moveRightBtn.addEventListener("click", () => moveEditingButton(1));
-
-  if (resetDeckBtn) {
-    resetDeckBtn.addEventListener("click", () => {
-      deckButtons = DEFAULT_DECK.map((x) => ({ ...x }));
-      saveDeck();
-      renderShortcuts();
-      closeSettings();
-    });
-  }
-
-  function setTab(nextTab) {
-    activeTab = nextTab;
-    localStorage.setItem(STORAGE_KEYS.tab, activeTab);
-    body.setAttribute("data-tab", activeTab);
-    tabTrackpadBtn.classList.toggle("active", activeTab === "trackpad");
-    tabConsoleBtn.classList.toggle("active", activeTab === "console");
-    padEl.classList.toggle("hidden", activeTab !== "trackpad");
-    consoleViewEl.classList.toggle("hidden", activeTab !== "console");
-    applyTopBarVisibility();
-    if (activeTab === "console" && mode === "drag") {
-      sendOrderedAction({ type: "dragEnd" });
-      setMode("move");
-    }
-  }
-
-  tabTrackpadBtn.addEventListener("click", () => setTab("trackpad"));
-  tabConsoleBtn.addEventListener("click", () => setTab("console"));
-
   if (dragReleasePill) {
     bindTapButton(dragReleasePill, () => {
       if (mode === "drag") {
@@ -1525,8 +1140,7 @@
 
   applyHandPreference();
   applyEdgeScrollMode();
-  renderShortcuts();
-  setTab(activeTab);
+  applyTopBarVisibility();
   setMode("move");
   connect();
 })();
