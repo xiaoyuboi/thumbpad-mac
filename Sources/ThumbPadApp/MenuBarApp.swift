@@ -93,33 +93,35 @@ final class ThumbPadAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDeleg
         button.toolTip = tooltip
     }
 
-    /// Crisp 18x18pt monochrome template glyph mirroring the brand's rounded trackpad + 3x3 precision dot matrix.
+    /// Crisp 18x18pt monochrome template glyph mirroring the brand's rounded trackpad frame + centered pointer arrow.
     private static func makeBrandMenuBarIcon(connected: Bool) -> NSImage {
         let size = NSSize(width: 18, height: 18)
-        let img = NSImage(size: size, flipped: false) { _ in
+        let img = NSImage(size: size, flipped: true) { _ in
             NSColor.black.set()
 
-            let frameRect = NSRect(x: 2.0, y: 2.0, width: 14.0, height: 14.0)
-            let framePath = NSBezierPath(roundedRect: frameRect, xRadius: 3.4, yRadius: 3.4)
+            let frameRect = NSRect(x: 1.75, y: 1.75, width: 14.5, height: 14.5)
+            let framePath = NSBezierPath(roundedRect: frameRect, xRadius: 3.6, yRadius: 3.6)
             framePath.lineWidth = connected ? 1.65 : 1.35
             framePath.stroke()
 
-            let pitch: CGFloat = 3.1
-            let center: CGFloat = 9.0
-            for iy in -1...1 {
-                for ix in -1...1 {
-                    let isCenter = (ix == 0 && iy == 0)
-                    let d: CGFloat = connected ? (isCenter ? 2.1 : 1.55) : (isCenter ? 1.65 : 1.2)
-                    let alpha: CGFloat = connected ? 1.0 : (isCenter ? 0.95 : 0.65)
-                    NSColor.black.withAlphaComponent(alpha).setFill()
-                    let dot = NSRect(
-                        x: center + CGFloat(ix) * pitch - d / 2.0,
-                        y: center + CGFloat(iy) * pitch - d / 2.0,
-                        width: d,
-                        height: d
-                    )
-                    NSBezierPath(ovalIn: dot).fill()
-                }
+            // Crisp centered macOS pointer arrow matching AppIcon proportions
+            let cursor = NSBezierPath()
+            cursor.move(to: NSPoint(x: 6.7, y: 4.8))
+            cursor.line(to: NSPoint(x: 6.7, y: 11.7))
+            cursor.line(to: NSPoint(x: 8.6, y: 10.1))
+            cursor.line(to: NSPoint(x: 10.0, y: 13.0))
+            cursor.line(to: NSPoint(x: 11.2, y: 12.45))
+            cursor.line(to: NSPoint(x: 9.8, y: 9.55))
+            cursor.line(to: NSPoint(x: 12.2, y: 9.55))
+            cursor.close()
+            cursor.lineJoinStyle = .round
+
+            if connected {
+                NSColor.black.setFill()
+                cursor.fill()
+            } else {
+                NSColor.black.withAlphaComponent(0.75).setFill()
+                cursor.fill()
             }
             return true
         }
